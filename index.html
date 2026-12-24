@@ -351,7 +351,11 @@ function fsLbl(){document.querySelectorAll('.fsb').forEach(b=>b.textContent=isFs
 document.addEventListener('fullscreenchange',()=>{fsLbl();refit()});document.addEventListener('webkitfullscreenchange',()=>{fsLbl();refit()});
 document.addEventListener('keydown',e=>{if((e.key=='f'||e.key=='F'||e.key=='ف')&&!/INPUT/.test(document.activeElement.tagName))fs()});
 /* ---------- audio ---------- */
-let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+let AC=null;function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})}catch(e){}}if(AC&&AC.state!=='running'){try{AC.resume().catch(()=>{})}catch(e){}}return AC}
+/* يبقي مخرج الصوت صاحي (بعض الجوالات تنوّم السماعة بعد السكوت فيضيع أول الصوت) ويفتح الصوت مع كل لمسة */
+let KA=null;function unlockAudio(){const a=ac();if(!a)return;if(!KA){try{const o=a.createOscillator(),g=a.createGain();g.gain.value=0.00001;o.frequency.value=40;o.connect(g);g.connect(a.destination);o.start();KA=o}catch(e){}}}
+['pointerdown','touchstart','touchend','keydown','click'].forEach(ev=>document.addEventListener(ev,unlockAudio,{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC&&AC.state!=='running'){try{AC.resume().catch(()=>{})}catch(e){}}});
 let OUTN=null;function OUT(){const a=ac();if(!OUTN&&a){const c=a.createDynamicsCompressor();c.threshold.value=-10;c.knee.value=8;c.ratio.value=6;c.attack.value=.003;c.release.value=.25;const mg=a.createGain();mg.gain.value=.85;c.connect(mg);mg.connect(a.destination);OUTN=c}return OUTN}
 function beep(f,d,type='sine',vol=.25,when=0){const a=ac();if(!a||!sound)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,a.currentTime+when);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+when+d);o.connect(g);g.connect(OUT());o.start(a.currentTime+when);o.stop(a.currentTime+when+d+.05)}
 function nbuf(a,sec,pw){const len=Math.floor(a.sampleRate*sec),b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,pw);return b}
@@ -362,10 +366,10 @@ function boomSnd(){const a=ac();if(!a||!sound)return;const t=a.currentTime,o=OUT
  /* rumble tail */ {const s=a.createBufferSource();s.buffer=nbuf(a,2.6,1.2);const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=160;const g=a.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.9,t+.25);g.gain.exponentialRampToValueAtTime(.001,t+2.6);s.connect(f);f.connect(g);g.connect(o);s.start(t)}
  /* debris crackle */ {const len=Math.floor(a.sampleRate*1.4),b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()<.0025*(1-i/len)?(Math.random()*2-1):0;const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=3000;const g=a.createGain();g.gain.value=.9;s.connect(f);f.connect(g);g.connect(o);s.start(t+.25)}}
 function mNote(n){return 440*Math.pow(2,(n-69)/12)}
-function fanfare(){const a=ac();if(!a||!sound)return;[[62,0],[62,.18],[62,.36],[67,.6],[71,1],[74,1.4]].forEach(([n,w],k)=>{beep(mNote(n),k==5?1.4:.35,'sawtooth',.16,w);beep(mNote(n-12),k==5?1.4:.35,'triangle',.12,w)})}
+function fanfare(){const a=ac();if(!a||!sound)return;[[62,0],[62,.18],[62,.36],[67,.6],[71,1],[74,1.4]].forEach(([n,w],k)=>{beep(mNote(n),k==5?1.6:.38,'sawtooth',.3,w);beep(mNote(n-12),k==5?1.6:.38,'triangle',.24,w)})}
 const SND={tick:()=>beep(900,.08,'square',.12),alarm:()=>{for(let i=0;i<6;i++)beep(i%2?660:880,.22,'sawtooth',.18,i*.25)},
  ok:()=>{[523,659,784,1046].forEach((f,i)=>beep(f,.25,'triangle',.25,i*.09))},no:()=>{beep(180,.45,'sawtooth',.25);beep(140,.5,'sawtooth',.2,.2)},
- shield:()=>{[1200,1600,2000].forEach((f,i)=>beep(f,.5,'sine',.18,i*.07))},luck:()=>{[392,523,659,784,988].forEach((f,i)=>beep(f,.15,'triangle',.2,i*.06))},click:()=>beep(600,.05,'square',.08)};
+ shield:()=>{[1200,1600,2000].forEach((f,i)=>beep(f,.5,'sine',.18,i*.07))},luck:()=>{[392,523,659,784,988].forEach((f,i)=>beep(f,.15,'triangle',.2,i*.06))},click:()=>beep(620,.09,'square',.16)};
 /* ---------- setup screen ---------- */
 function marks(){try{return JSON.parse(ls('tankRounds')||'[]')}catch(e){return[]}}
 function renderSetup(){
@@ -642,10 +646,10 @@ function showStats(){const T=S.teams,L=S.log||[],n=T.length,N=i=>`<span style="c
 /* ---------- end ---------- */
 function win(i,silent){S.over=true;S.phase='over';save();stopTimer();closeAll();const t=S.teams[i];
  $('wc').innerHTML=`<h2>🏆</h2><div class="ttl">الفريق الفائز</div><div class="wn" style="color:${t.c}">${esc(t.n)}</div><div class="sub">آخر فريق صامد ومعه ${DB(t.t)}</div><div class="acts"><button class="sh2" onclick="showStats()">📊 إحصائيات المعركة</button><button class="big" onclick="newGame()">لعبة جديدة</button></div>`;
- $('ow').classList.add('on');if(!silent){fanfare()}}
+ $('ow').classList.add('on');if(!silent){setTimeout(fanfare,1700)}}
 function winAl(a,silent){S.over=true;S.phase='over';save();stopTimer();closeAll();
  $('wc').innerHTML=`<h2>🏆</h2><div class="ttl">التحالف الفائز – تحالف ${ALN[a]}</div><div class="wn" style="font-size:64px">${alNames(a)}</div><div class="sub">مجموع دباباتهم: ${DB(alTot(a))}</div><div class="acts"><button class="sh2" onclick="showStats()">📊 إحصائيات المعركة</button><button class="big" onclick="newGame()">لعبة جديدة</button></div>`;
- $('ow').classList.add('on');if(!silent){fanfare()}}
+ $('ow').classList.add('on');if(!silent){setTimeout(fanfare,1700)}}
 function endByCount(silent){if(isTM()){const A=alsAlive(),mx=Math.max(...A.map(alTot)),top=A.filter(a=>alTot(a)==mx);
   if(top.length==1)return winAl(top[0],silent);
   S.over=true;S.phase='over';save();const q=TIE[Math.floor(Math.random()*TIE.length)];
