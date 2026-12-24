@@ -393,7 +393,7 @@ function setR(i){setup.round=i;renderSetup();$('orn').classList.remove('on')}
 function openRounds(){renderSetup();$('orn').classList.add('on')}
 function unmark(i){askYN(`تشيل علامة ✔ عن الجولة ${AR(i+1)}؟ (يعني ما لعبتوها)`,()=>{ls('tankRounds',JSON.stringify(marks().filter(x=>x!=i)));renderSetup()})}
 function resetMarks(){askYN('مسح كل علامات ✔ للجولات؟',()=>{ls('tankRounds',null);renderSetup()})}
-(function(){const m=marks();for(let i=0;i<ROUNDS.length;i++)if(!m.includes(i)){setup.round=i;break}})();
+/* الجولات ١–١٣ لعبوها قبل النقل للموقع الجديد: تنعلّم مرة وحدة بس */(function(){if(ls('tankRoundsSeed1'))return;const m=marks();for(let i=0;i<13;i++)if(!m.includes(i))m.push(i);ls('tankRounds',JSON.stringify(m));ls('tankRoundsSeed1','1')})();(function(){const m=marks();for(let i=0;i<ROUNDS.length;i++)if(!m.includes(i)){setup.round=i;break}})();
 /* ---------- game state ---------- */
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function startGame(){
